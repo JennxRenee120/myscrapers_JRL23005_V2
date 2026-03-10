@@ -40,6 +40,10 @@ PRICE_RE      = re.compile(r"\$\s?([0-9,]+)")
 YEAR_RE       = re.compile(r"\b(19|20)\d{2}\b")
 MAKE_MODEL_RE = re.compile(r"\b([A-Z][a-z]+)\s+([A-Z][A-Za-z0-9]+)")
 
+CONDITION_RE     = re.compile(r"\bcondition\s*:\s*([^\n\r]+)", re.I)
+FUEL_RE          = re.compile(r"\bfuel\s*:\s*([^\n\r]+)", re.I)
+TRANSMISSION_RE  = re.compile(r"\btransmission\s*:\s*([^\n\r]+)", re.I)
+TITLE_STATUS_RE  = re.compile(r"\btitle status\s*:\s*([^\n\r]+)", re.I)
 # -------------------- HELPERS --------------------
 def _list_run_ids(bucket: str, scrapes_prefix: str) -> list[str]:
     """
@@ -130,22 +134,48 @@ def parse_listing(text: str) -> dict:
         d["make"] = mm.group(1)
         d["model"] = mm.group(2)
 
+    # new fields
+    cond = CONDITION_RE.search(text)
+    if cond:
+        d["condition"] = cond.group(1).strip().lower()
+
+    fuel = FUEL_RE.search(text)
+    if fuel:
+        d["fuel"] = fuel.group(1).strip().lower()
+
+    trans = TRANSMISSION_RE.search(text)
+    if trans:
+        d["transmission"] = trans.group(1).strip().lower()
+
+    title = TITLE_STATUS_RE.search(text)
+    if title:
+        d["title_status"] = title.group(1).strip().lower()
+
     # mileage variants
     mi = None
     m1 = re.search(r"(?:mileage|odometer)\s*[:\-]?\s*([\d,]+)", text, re.I)
     if m1:
-        try: mi = int(m1.group(1).replace(",", ""))
-        except ValueError: mi = None
+        try:
+            mi = int(m1.group(1).replace(",", ""))
+        except ValueError:
+            mi = None
+
     if mi is None:
         m2 = re.search(r"(\d+(?:\.\d+)?)\s*k\s*(?:mi|mile|miles)\b", text, re.I)
         if m2:
-            try: mi = int(float(m2.group(1)) * 1000)
-            except ValueError: mi = None
+            try:
+                mi = int(float(m2.group(1)) * 1000)
+            except ValueError:
+                mi = None
+
     if mi is None:
         m3 = re.search(r"(\d{1,3}(?:[,\d]{3})*)\s*(?:mi|mile|miles)\b", text, re.I)
         if m3:
-            try: mi = int(re.sub(r"[^\d]", "", m3.group(1)))
-            except ValueError: mi = None
+            try:
+                mi = int(re.sub(r"[^\d]", "", m3.group(1)))
+            except ValueError:
+                mi = None
+
     if mi is not None:
         d["mileage"] = mi
 
